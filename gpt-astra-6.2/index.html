@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171e22">
+  <title>Actuator console</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+  <script src="camera.js" defer></script>
+</head>
+<body>
+  <header class="mast"><div class="wrap mast-inner">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#b9ee73"/><g fill="none" stroke="#1b2720" stroke-width="2.5"><circle cx="16" cy="16" r="8.5"/><path d="M16 7v4m8 5h-4m-4 8v-4m-8-4h4"/></g><circle cx="16" cy="16" r="2" fill="#1b2720"/></svg>
+      <span>Actuator console</span>
+    </div>
+    <span class="pill" id="connection"><i></i><span>Connecting</span></span>
+  </div></header>
+
+  <main class="wrap">
+    <div class="page-title">
+      <div><p class="eyebrow">Eagle Power 90 KV <span> / </span> 36:1 gearbox</p><h1>Position control</h1></div>
+      <button id="release" class="release" type="button" title="Release position hold (Esc)" disabled><span class="stop-symbol"></span> Release motor</button>
+    </div>
+
+    <div class="layout">
+      <section class="position card" aria-labelledby="position-title">
+        <div class="card-head"><h2 id="position-title">Output angle</h2><span id="drive-state" class="badge">Standby</span></div>
+        <div class="enable-row">
+          <div><strong id="arm-title">Set the starting position</strong><p id="arm-note">Enabling sets the current flange angle to 0°.</p></div>
+          <button type="button" id="arm" class="primary" disabled>Enable control</button>
+          <button type="button" id="reset-fault" hidden>Reset drive fault</button>
+        </div>
+        <p id="notice" class="notice" role="status" hidden></p>
+        <div class="instrument">
+          <div class="display"><span class="small-label">Encoder feedback</span><div id="actual" class="actual">—<span>°</span></div><span>Output angle from motor encoder</span></div>
+          <canvas id="dial" aria-label="One-turn dial showing target and measured output angle" role="img"></canvas>
+        </div>
+        <div class="control">
+          <div class="target-line"><label for="slider">Target angle</label><div class="entry"><input type="number" id="angle-entry" min="0" max="360" step="1" value="0" aria-label="Target angle in degrees" disabled><span>°</span></div></div>
+          <input id="slider" type="range" min="0" max="360" step="1" value="0" aria-label="Target output angle" disabled>
+          <div class="ticks" aria-hidden="true"><span>0°</span><span>90°</span><span>180°</span><span>270°</span><span>360°</span></div>
+          <div class="step-row"><span>Fine adjustment</span><div><button id="minus" type="button" disabled aria-label="Decrease target by one degree">−1°</button><button id="plus" type="button" disabled aria-label="Increase target by one degree">+1°</button></div></div>
+        </div>
+      </section>
+
+      <div class="right">
+        <section class="card camera" aria-labelledby="camera-title">
+          <div class="card-head"><h2 id="camera-title">Camera view</h2><span class="camera-label">Osmo Pocket 3</span></div>
+          <div id="camera-frame" data-active="false">
+            <img src="actuator-reference.jpg" alt="Reference photo of the white rotary output flange on its red test stand">
+            <video id="camera-video" autoplay muted playsinline hidden></video>
+            <span class="frame-tag reference">Reference photo</span><span class="frame-tag live">Live</span>
+          </div>
+          <div class="camera-controls"><button id="camera-toggle" type="button">Enable camera</button><select id="camera-select" aria-label="Camera source"></select></div>
+          <span id="camera-status" class="camera-status" role="status"></span>
+        </section>
+        <section class="card hardware" aria-labelledby="hardware-title">
+          <div class="card-head"><h2 id="hardware-title">Drive connection</h2><span class="plug-icon" aria-hidden="true">⌁</span></div>
+          <dl>
+            <div><dt>Controller</dt><dd id="controller">Detecting…</dd></div>
+            <div><dt><label for="axis">Motor axis</label></dt><dd><select id="axis" disabled><option value="0">M0</option><option value="1">M1</option></select></dd></div>
+            <div><dt>Gear reduction</dt><dd>36 motor turns / output turn</dd></div>
+            <div><dt>Positive rotation</dt><dd>Counterclockwise from the front</dd></div>
+            <div><dt>Encoder</dt><dd id="encoder">Checking…</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
