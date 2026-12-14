@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Micro Actuator Servo Studio · ESP32 SimpleFOC + Osmo Pocket 3</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192233;
+      --border: #25324a;
+      --text: #e8eef8;
+      --muted: #8ea0bd;
+      --accent: #38bdf8;
+      --amber: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --red-dark: #991b1b;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #131d31 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+    }
+    .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+    .brand h1 { font-size: 1.15rem; margin: 0; letter-spacing: -0.01em; white-space: nowrap; }
+    .brand .sub { font-size: 0.76rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badges { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; flex-shrink: 0; }
+    @media (max-width: 1020px) {
+      .topbar { flex-wrap: wrap; }
+      .badges { flex-wrap: wrap; }
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 500;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,0.7); }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 8px rgba(245,158,11,0.7); }
+    .dot.err { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,0.7); }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: #222f46; border-color: #3a4f75; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .btn.primary:hover { background: #0369a1; }
+    .btn.success { background: #15803d; border-color: #22c55e; color: #fff; }
+    .btn.success:hover { background: #166534; }
+    .btn.warn { background: #b45309; border-color: #f59e0b; color: #fff; }
+    .btn.active { background: #0369a1; border-color: var(--accent); color: #fff; }
+    .btn.estop {
+      background: linear-gradient(180deg, #ef4444, #b91c1c);
+      border-color: #fca5a5;
+      color: #fff;
+      font-size: 0.92rem;
+      padding: 10px 20px;
+      letter-spacing: 0.04em;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.35);
+    }
+    .btn.estop:hover { background: linear-gradient(180deg, #dc2626, #991b1b); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1050px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-title { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.01em; }
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #06090f;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      cursor: crosshair;
+    }
+    .video-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .video-hint { font-size: 0.76rem; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .telemetry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .metric {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-width: 0;
+    }
+    .metric .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+    .metric .val { font-size: 1.22rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metric .sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .dial-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    .dial-box { width: 220px; height: 220px; margin: 0 auto; user-select: none; touch-action: none; }
+    .readout-big { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 10px; }
+    .deg-display { font-size: 2.7rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
+    .deg-input-row { display: flex; gap: 8px; align-items: center; }
+    .deg-input-row input[type="number"] {
+      width: 105px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    .slider-block {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px 12px;
+    }
+    input[type="range"].servo-slider {
+      width: 100%;
+      height: 14px;
+      appearance: none;
+      background: linear-gradient(90deg, #0ea5e9 0%, #38bdf8 50%, #22c55e 100%);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].servo-slider::-webkit-slider-thumb {
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 4px solid #0284c7;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      cursor: grab;
+    }
+    input[type="range"].servo-slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.06); }
+    .ticks { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+    .nudge-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .setting-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .setting-item label { font-size: 0.78rem; color: var(--muted); display: flex; justify-content: space-between; }
+    .setting-item input[type="range"] { width: 100%; }
+    .alert {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 0.83rem;
+    }
+    .alert.show { display: block; }
+    .cal-banner {
+      display: none;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+      font-size: 0.82rem;
+    }
+    .cal-banner.show { display: block; }
+    .legend { display: flex; gap: 14px; font-size: 0.76rem; color: var(--muted); flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Micro Actuator Servo Studio</h1>
+        <div class="sub">ESP32 SimpleFOC · BE4108 380KV (11PP, Kt 1.36 Nm/A) · 54.54:1 Gearbox · AS5047P SPI · Osmo Pocket 3 Vision</div>
+      </div>
+      <div class="badges">
+        <div class="pill" style="min-width:215px;"><span id="drvDot" class="dot"></span><span id="drvBadge">SimpleFOC: Connecting...</span></div>
+        <div class="pill" id="camPill" style="min-width:148px;"><span id="camDot" class="dot"></span><span id="camBadge">Pocket 3: Starting...</span></div>
+        <div class="pill" style="min-width:68px;justify-content:center;"><span id="vbusBadge">--.- V</span></div>
+        <button id="estopBtn" class="btn estop" style="white-space:nowrap;">E-STOP (IDLE)</button>
+      </div>
+    </header>
+
+    <div id="errorAlert" class="alert"></div>
+    <div id="calBanner" class="cal-banner"></div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">Osmo Pocket 3 Live View ("Eyes on Micro Actuator")</div>
+          <div class="legend">
+            <span><i class="swatch" style="background:#f59e0b"></i>Target</span>
+            <span><i class="swatch" style="background:#22c55e"></i>Encoder</span>
+            <span><i class="swatch" style="background:#00ffff"></i>Camera Hub</span>
+          </div>
+        </div>
+
+        <div id="videoWrap" class="video-wrap" title="Click directly on the actuator hub center to set pivot">
+          <img id="videoFeed" src="/video_feed" alt="Osmo Pocket 3 live stream" />
+        </div>
+        <div class="video-hint">Tip: Click "Auto-Detect Hub" to fit the 6 brass inserts on the micro actuator flange, or click the hub center directly.</div>
+
+        <div class="toolbar">
+          <button id="overlayBtn" class="btn active">Overlay: ON</button>
+          <button id="autoCenterBtn" class="btn">Auto-Detect Hub</button>
+          <button id="calVisionBtn" class="btn primary">3-Point Vision Calibrate</button>
+          <button id="camZeroBtn" class="btn">Set Cam 0° Here</button>
+          <label class="pill" style="padding:4px 10px;">
+            Track:
+            <select id="trackerModeSel" style="background:transparent;color:var(--text);border:none;outline:none;font-weight:600;">
+              <option value="hub" style="color:#000" selected>Hub Brass</option>
+              <option value="marker" style="color:#000">Color Marker</option>
+            </select>
+          </label>
+          <label class="pill" style="padding:4px 10px;">
+            Cam:
+            <select id="camIdxSel" style="background:transparent;color:var(--text);border:none;outline:none;font-weight:600;">
+              <option value="-1" selected style="color:#000">Auto (Pocket 3)</option>
+              <option value="0" style="color:#000">/dev/video0</option>
+              <option value="1" style="color:#000">/dev/video1</option>
+              <option value="2" style="color:#000">/dev/video2</option>
+              <option value="4" style="color:#000">/dev/video4</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="metric">
+            <div class="label">Encoder Angle</div>
+            <div id="mEncDeg" class="val">--.-°</div>
+            <div id="mMotorTurns" class="sub">0.000 motor turns</div>
+          </div>
+          <div class="metric">
+            <div class="label">Camera Visual Angle</div>
+            <div id="mVisDeg" class="val">--.-°</div>
+            <div id="mVisDiff" class="sub">Delta: --.-°</div>
+          </div>
+          <div class="metric">
+            <div class="label">Drive State</div>
+            <div id="mState" class="val" style="font-size:1.0rem;">IDLE</div>
+            <div id="mCalStatus" class="sub">Aligned: --</div>
+          </div>
+          <div class="metric">
+            <div class="label">Motor Current (Iq)</div>
+            <div id="mIq" class="val">0.00 A</div>
+            <div id="mTorque" class="sub">Est. Out: 0.00 Nm</div>
+          </div>
+          <div class="metric">
+            <div class="label">Output Velocity</div>
+            <div id="mVel" class="val">0.0 °/s</div>
+            <div id="mMotVel" class="sub">0.00 rev/s motor</div>
+          </div>
+          <div class="metric">
+            <div class="label">Bus Voltage</div>
+            <div id="mVbus" class="val">--.- V</div>
+            <div id="mErrs" class="sub">Faults: none</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">0° – 360° Servo Position Control</div>
+          <div class="toolbar">
+            <button id="enableBtn" class="btn success">Engage Servo</button>
+            <button id="idleBtn" class="btn">Idle (Free)</button>
+          </div>
+        </div>
+
+        <div class="dial-row">
+          <svg id="servoDial" class="dial-box" viewBox="0 0 220 220">
+            <circle cx="110" cy="110" r="92" fill="#0e1420" stroke="#25324a" stroke-width="2" />
+            <circle cx="110" cy="110" r="76" fill="none" stroke="#1e293b" stroke-width="10" />
+            <text x="110" y="16" text-anchor="middle" fill="#8ea0bd" font-size="11" font-weight="700">0°</text>
+            <text x="208" y="114" text-anchor="middle" fill="#8ea0bd" font-size="11" font-weight="700" id="lbl90">90°</text>
+            <text x="110" y="214" text-anchor="middle" fill="#8ea0bd" font-size="11" font-weight="700">180°</text>
+            <text x="14" y="114" text-anchor="middle" fill="#8ea0bd" font-size="11" font-weight="700" id="lbl270">270°</text>
+            <line id="dialCamNeedle" x1="110" y1="110" x2="110" y2="34" stroke="#00ffff" stroke-width="2.5" stroke-dasharray="4 3" stroke-linecap="round" opacity="0.85" />
+            <line id="dialEncNeedle" x1="110" y1="110" x2="110" y2="30" stroke="#22c55e" stroke-width="4" stroke-linecap="round" />
+            <line id="dialTgtNeedle" x1="110" y1="110" x2="110" y2="24" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" />
+            <circle id="dialTgtKnob" cx="110" cy="24" r="7" fill="#f59e0b" stroke="#fff" stroke-width="1.5" />
+            <circle cx="110" cy="110" r="9" fill="#e2e8f0" stroke="#0f172a" stroke-width="2" />
+          </svg>
+
+          <div class="readout-big">
+            <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;">Target Command</div>
+            <div id="targetReadout" class="deg-display">0.0°</div>
+            <div class="deg-input-row">
+              <input id="degInput" type="number" min="0" max="360" step="0.5" value="0" />
+              <button id="goDegBtn" class="btn primary">Go</button>
+            </div>
+            <div id="armHint" style="font-size:0.78rem;color:var(--amber);">Click "Engage Servo" to hold & move position.</div>
+          </div>
+        </div>
+
+        <div class="slider-block">
+          <input id="servoSlider" class="servo-slider" type="range" min="0" max="360" step="0.5" value="0" />
+          <div class="ticks">
+            <span>0°</span><span>45°</span><span>90°</span><span>135°</span><span>180°</span><span>225°</span><span>270°</span><span>315°</span><span>360°</span>
+          </div>
+        </div>
+
+        <div class="nudge-row">
+          <button class="btn nudge" data-delta="-10">-10°</button>
+          <button class="btn nudge" data-delta="-1">-1°</button>
+          <button class="btn nudge" data-delta="1">+1°</button>
+          <button class="btn nudge" data-delta="10">+10°</button>
+        </div>
+
+        <div class="presets">
+          <button class="btn preset" data-deg="0">0°</button>
+          <button class="btn preset" data-deg="45">45°</button>
+          <button class="btn preset" data-deg="90">90°</button>
+          <button class="btn preset" data-deg="135">135°</button>
+          <button class="btn preset" data-deg="180">180°</button>
+          <button class="btn preset" data-deg="225">225°</button>
+          <button class="btn preset" data-deg="270">270°</button>
+          <button class="btn preset" data-deg="315">315°</button>
+          <button class="btn preset" data-deg="360">360°</button>
+          <button id="sweepBtn" class="btn">Sweep</button>
+        </div>
+
+        <div class="toolbar">
+          <button id="zeroHereBtn" class="btn">Zero Here (0°)</button>
+          <button id="syncCamBtn" class="btn primary">Sync 0° to Camera</button>
+          <button id="alignBtn" class="btn">Align Sensor</button>
+          <button id="clearErrBtn" class="btn">Clear Faults</button>
+          <button id="reconnectBtn" class="btn">Reconnect ESP32</button>
+        </div>
+
+        <div class="settings-grid">
+          <div class="setting-item">
+            <label><span>Max Speed</span><strong id="speedVal">90 °/s</strong></label>
+            <input id="speedSlider" type="range" min="10" max="360" step="5" value="90" />
+          </div>
+          <div class="setting-item">
+            <label><span>Smoothing Filter</span><strong id="bwVal">12 Hz</strong></label>
+            <input id="bwSlider" type="range" min="2" max="30" step="1" value="12" />
+          </div>
+          <div class="setting-item">
+            <label><span>Current Limit (Iq)</span><strong id="curVal">2.5 A</strong></label>
+            <input id="curSlider" type="range" min="0.5" max="3.0" step="0.1" value="2.5" />
+          </div>
+          <div class="setting-item">
+            <label><span>Rotation Direction</span><strong id="dirLabel">CW</strong></label>
+            <div class="toolbar">
+              <button id="dirCwBtn" class="btn active" style="padding:6px 10px;font-size:0.78rem;">CW</button>
+              <button id="dirCcwBtn" class="btn" style="padding:6px 10px;font-size:0.78rem;">CCW</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const servoSlider = document.getElementById("servoSlider");
+    const targetReadout = document.getElementById("targetReadout");
+    const degInput = document.getElementById("degInput");
+    const servoDial = document.getElementById("servoDial");
+    const dialTgtNeedle = document.getElementById("dialTgtNeedle");
+    const dialTgtKnob = document.getElementById("dialTgtKnob");
+    const dialEncNeedle = document.getElementById("dialEncNeedle");
+    const dialCamNeedle = document.getElementById("dialCamNeedle");
+    const speedSlider = document.getElementById("speedSlider");
+    const bwSlider = document.getElementById("bwSlider");
+    const curSlider = document.getElementById("curSlider");
+
+    let currentDirection = -1;
+    let isDraggingSlider = false;
+    let lastSentTarget = null;
+    let pendingTarget = null;
+    let sendTimer = null;
+    let currentTargetDeg = 0;
+
+    async function postJson(url, body = {}) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return res.json();
+    }
+
+    function degToDialCoords(deg, radius) {
+      const signed = currentDirection < 0 ? deg : -deg;
+      const rad = (signed * Math.PI) / 180;
+      return {
+        x: 110 + radius * Math.sin(rad),
+        y: 110 - radius * Math.cos(rad),
+      };
+    }
+
+    function updateTargetVisual(deg) {
+      const clamped = Math.max(0, Math.min(360, Number(deg) || 0));
+      currentTargetDeg = clamped;
+      servoSlider.value = clamped.toFixed(1);
+      targetReadout.textContent = `${clamped.toFixed(1)}°`;
+      if (document.activeElement !== degInput) {
+        degInput.value = clamped.toFixed(1);
+      }
+      const pt = degToDialCoords(clamped, 76);
+      dialTgtNeedle.setAttribute("x2", pt.x.toFixed(1));
+      dialTgtNeedle.setAttribute("y2", pt.y.toFixed(1));
+      dialTgtKnob.setAttribute("cx", pt.x.toFixed(1));
+      dialTgtKnob.setAttribute("cy", pt.y.toFixed(1));
+    }
+
+    function scheduleSendTarget(deg) {
+      pendingTarget = Math.max(0, Math.min(360, Number(deg) || 0));
+      if (!sendTimer) {
+        sendTimer = setTimeout(async () => {
+          sendTimer = null;
+          if (pendingTarget !== null && pendingTarget !== lastSentTarget) {
+            const val = pendingTarget;
+            lastSentTarget = val;
+            await postJson("/api/target", { deg: val });
+          }
+        }, 30);
+      }
+    }
+
+    function commandTarget(deg) {
+      updateTargetVisual(deg);
+      scheduleSendTarget(currentTargetDeg);
+    }
+
+    servoSlider.addEventListener("pointerdown", () => { isDraggingSlider = true; });
+    window.addEventListener("pointerup", () => { isDraggingSlider = false; });
+    servoSlider.addEventListener("input", () => {
+      isDraggingSlider = true;
+      commandTarget(servoSlider.value);
+    });
+    servoSlider.addEventListener("change", () => {
+      isDraggingSlider = false;
+      commandTarget(servoSlider.value);
+    });
+
+    let draggingDial = false;
+    function angleFromDialEvent(evt) {
+      const rect = servoDial.getBoundingClientRect();
+      const x = ((evt.clientX - rect.left) / rect.width) * 220 - 110;
+      const y = ((evt.clientY - rect.top) / rect.height) * 220 - 110;
+      let cw = (Math.atan2(x, -y) * 180) / Math.PI;
+      if (cw < 0) cw += 360;
+      let servoDeg = currentDirection < 0 ? cw : (360 - cw) % 360;
+      if (currentTargetDeg > 330 && servoDeg < 30) servoDeg = 360;
+      if (currentTargetDeg < 30 && servoDeg > 330) servoDeg = 0;
+      return Math.round(servoDeg * 2) / 2;
+    }
+    servoDial.addEventListener("pointerdown", (e) => {
+      draggingDial = true;
+      isDraggingSlider = true;
+      servoDial.setPointerCapture(e.pointerId);
+      commandTarget(angleFromDialEvent(e));
+    });
+    servoDial.addEventListener("pointermove", (e) => {
+      if (!draggingDial) return;
+      commandTarget(angleFromDialEvent(e));
+    });
+    servoDial.addEventListener("pointerup", () => {
+      draggingDial = false;
+      isDraggingSlider = false;
+    });
+
+    document.getElementById("goDegBtn").onclick = () => commandTarget(degInput.value);
+    degInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") commandTarget(degInput.value);
+    });
+
+    document.querySelectorAll(".preset").forEach((btn) => {
+      btn.onclick = () => commandTarget(btn.dataset.deg);
+    });
+    document.querySelectorAll(".nudge").forEach((btn) => {
+      btn.onclick = () => commandTarget(currentTargetDeg + Number(btn.dataset.delta));
+    });
+
+    document.getElementById("enableBtn").onclick = () => postJson("/api/enable");
+    document.getElementById("idleBtn").onclick = () => postJson("/api/idle");
+    document.getElementById("estopBtn").onclick = () => postJson("/api/estop");
+    document.getElementById("zeroHereBtn").onclick = async () => {
+      await postJson("/api/zero");
+      updateTargetVisual(0);
+    };
+    document.getElementById("syncCamBtn").onclick = () => postJson("/api/sync_camera");
+    document.getElementById("camZeroBtn").onclick = () => postJson("/api/camera_zero_here");
+    document.getElementById("autoCenterBtn").onclick = () => postJson("/api/camera_pivot", { auto: true });
+    document.getElementById("calVisionBtn").onclick = () => postJson("/api/calibrate_vision");
+    document.getElementById("alignBtn").onclick = () => postJson("/api/align_motor");
+    document.getElementById("clearErrBtn").onclick = () => postJson("/api/clear_errors");
+    document.getElementById("reconnectBtn").onclick = () => postJson("/api/reconnect");
+
+    document.getElementById("sweepBtn").onclick = async (e) => {
+      const active = !e.target.classList.contains("active");
+      await postJson("/api/sweep", { active });
+    };
+
+    document.getElementById("overlayBtn").onclick = async (e) => {
+      const next = !e.target.classList.contains("active");
+      await postJson("/api/settings", { show_overlay: next });
+    };
+
+    document.getElementById("trackerModeSel").onchange = (e) => {
+      postJson("/api/settings", { tracker_mode: e.target.value });
+    };
+
+    document.getElementById("camIdxSel").onchange = (e) => {
+      postJson("/api/settings", { camera_index: Number(e.target.value) });
+    };
+
+    speedSlider.oninput = () => {
+      document.getElementById("speedVal").textContent = `${speedSlider.value} °/s`;
+    };
+    speedSlider.onchange = () => {
+      postJson("/api/settings", { max_speed_deg_s: Number(speedSlider.value) });
+    };
+
+    bwSlider.oninput = () => {
+      document.getElementById("bwVal").textContent = `${bwSlider.value} Hz`;
+    };
+    bwSlider.onchange = () => {
+      postJson("/api/settings", { filter_bandwidth_hz: Number(bwSlider.value) });
+    };
+
+    curSlider.oninput = () => {
+      document.getElementById("curVal").textContent = `${Number(curSlider.value).toFixed(1)} A`;
+    };
+    curSlider.onchange = () => {
+      postJson("/api/settings", { current_limit_a: Number(curSlider.value) });
+    };
+
+    document.getElementById("dirCwBtn").onclick = () => postJson("/api/settings", { direction: -1 });
+    document.getElementById("dirCcwBtn").onclick = () => postJson("/api/settings", { direction: 1 });
+
+    document.getElementById("videoWrap").addEventListener("click", (evt) => {
+      const img = document.getElementById("videoFeed");
+      const natW = img.naturalWidth || 1280;
+      const natH = img.naturalHeight || 720;
+      const rect = img.getBoundingClientRect();
+      const scale = Math.min(rect.width / natW, rect.height / natH);
+      const dispW = natW * scale;
+      const dispH = natH * scale;
+      const offX = (rect.width - dispW) / 2;
+      const offY = (rect.height - dispH) / 2;
+      const x = (evt.clientX - rect.left - offX) / scale;
+      const y = (evt.clientY - rect.top - offY) / scale;
+      if (x >= 0 && x <= natW && y >= 0 && y <= natH) {
+        postJson("/api/camera_pivot", { x, y });
+      }
+    });
+
+    async function pollState() {
+      try {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+        const a = data.actuator;
+        const v = data.vision;
+        const cal = data.calibration;
+
+        const drvDot = document.getElementById("drvDot");
+        const drvBadge = document.getElementById("drvBadge");
+        if (!a.connected) {
+          drvDot.className = "dot err";
+          drvBadge.textContent = "SimpleFOC: Disconnected";
+        } else if (a.armed) {
+          drvDot.className = "dot ok";
+          drvBadge.textContent = `SimpleFOC ${a.port}: ARMED`;
+        } else {
+          drvDot.className = "dot warn";
+          drvBadge.textContent = `SimpleFOC ${a.port}: ${a.state_name}`;
+        }
+
+        const camDot = document.getElementById("camDot");
+        const camBadge = document.getElementById("camBadge");
+        const camPill = document.getElementById("camPill");
+        if (v.camera_connected) {
+          camDot.className = "dot ok";
+          camBadge.textContent = `Pocket 3: ${Number(v.fps).toFixed(1)} FPS`;
+          camPill.title = `${v.camera_name || "Osmo Pocket 3"} (/dev/video${v.resolved_camera_index})`;
+        } else {
+          camDot.className = "dot err";
+          camBadge.textContent = "Pocket 3: Offline";
+          camPill.title = v.error_msg || "Camera offline";
+        }
+
+        document.getElementById("vbusBadge").textContent = `${a.vbus_voltage.toFixed(1)} V`;
+
+        document.getElementById("mEncDeg").textContent = `${a.encoder_deg.toFixed(1)}°`;
+        document.getElementById("mMotorTurns").textContent = `${a.motor_turns.toFixed(3)} motor turns`;
+        document.getElementById("mState").textContent = a.state_name;
+        document.getElementById("mCalStatus").textContent =
+          `Aligned: ${a.motor_calibrated ? "YES" : "NO"} · PP: ${a.pole_pairs}`;
+        document.getElementById("mIq").textContent = `${a.iq_measured.toFixed(2)} A`;
+        document.getElementById("mTorque").textContent = `Est. Out: ${a.output_torque_nm.toFixed(2)} Nm`;
+        document.getElementById("mVel").textContent = `${a.output_vel_deg_s.toFixed(1)} °/s`;
+        document.getElementById("mMotVel").textContent = `${a.motor_vel_turns_s.toFixed(2)} rev/s motor`;
+        document.getElementById("mVbus").textContent = `${a.vbus_voltage.toFixed(2)} V`;
+        document.getElementById("mErrs").textContent =
+          a.faults && a.faults.length ? `Faults: ${a.faults.join(", ")}` : "Faults: none";
+
+        if (v.visual_deg !== null) {
+          document.getElementById("mVisDeg").textContent = `${v.visual_deg.toFixed(1)}°`;
+          let diff = Math.abs(v.visual_deg - ((a.encoder_deg % 360 + 360) % 360));
+          if (diff > 180) diff = 360 - diff;
+          const modeTxt = v.tracker_mode === "hub" ? `${v.detected_count} brass` : "marker";
+          document.getElementById("mVisDiff").textContent = `Delta: ${diff.toFixed(1)}° (${modeTxt})`;
+          const camPt = degToDialCoords(v.visual_deg, 66);
+          dialCamNeedle.setAttribute("x2", camPt.x.toFixed(1));
+          dialCamNeedle.setAttribute("y2", camPt.y.toFixed(1));
+          dialCamNeedle.style.opacity = "0.85";
+        } else {
+          document.getElementById("mVisDeg").textContent = "--.-°";
+          document.getElementById("mVisDiff").textContent =
+            v.tracker_mode === "hub" ? "Hub inserts not detected" : "Color marker not detected";
+          dialCamNeedle.style.opacity = "0.15";
+        }
+
+        currentDirection = a.direction;
+        document.getElementById("dirLabel").textContent = currentDirection < 0 ? "CW" : "CCW";
+        document.getElementById("dirCwBtn").classList.toggle("active", currentDirection < 0);
+        document.getElementById("dirCcwBtn").classList.toggle("active", currentDirection > 0);
+        document.getElementById("lbl90").textContent = currentDirection < 0 ? "90°" : "270°";
+        document.getElementById("lbl270").textContent = currentDirection < 0 ? "270°" : "90°";
+
+        const encPt = degToDialCoords(a.encoder_deg, 71);
+        dialEncNeedle.setAttribute("x2", encPt.x.toFixed(1));
+        dialEncNeedle.setAttribute("y2", encPt.y.toFixed(1));
+
+        if (!isDraggingSlider) {
+          updateTargetVisual(a.target_deg);
+        }
+
+        document.getElementById("armHint").textContent = a.armed
+          ? "Servo ARMED — drag slider or dial to rotate actuator."
+          : 'Servo IDLE — click "Engage Servo" to hold & move position.';
+        document.getElementById("armHint").style.color = a.armed ? "var(--green)" : "var(--amber)";
+
+        const ovBtn = document.getElementById("overlayBtn");
+        ovBtn.classList.toggle("active", v.show_overlay);
+        ovBtn.textContent = v.show_overlay ? "Overlay: ON" : "Overlay: OFF";
+
+        const swBtn = document.getElementById("sweepBtn");
+        swBtn.classList.toggle("active", a.sweep_active);
+        swBtn.textContent = a.sweep_active ? "Stop Sweep" : "Sweep";
+
+        if (document.activeElement !== speedSlider) {
+          speedSlider.value = a.max_speed_deg_s;
+          document.getElementById("speedVal").textContent = `${Math.round(a.max_speed_deg_s)} °/s`;
+        }
+        if (document.activeElement !== bwSlider) {
+          bwSlider.value = a.filter_bandwidth_hz;
+          document.getElementById("bwVal").textContent = `${Math.round(a.filter_bandwidth_hz)} Hz`;
+        }
+        if (document.activeElement !== curSlider) {
+          curSlider.max = Math.max(3.0, Number(a.max_current_a || 3.0)).toFixed(1);
+          curSlider.value = a.current_limit_a;
+          document.getElementById("curVal").textContent = `${Number(a.current_limit_a).toFixed(1)} A`;
+        }
+        if (document.activeElement !== document.getElementById("trackerModeSel")) {
+          document.getElementById("trackerModeSel").value = v.tracker_mode;
+        }
+        if (document.activeElement !== document.getElementById("camIdxSel")) {
+          document.getElementById("camIdxSel").value = String(v.camera_index);
+        }
+
+        const alertEl = document.getElementById("errorAlert");
+        const errMsg = a.last_error_msg || v.error_msg || "";
+        if (errMsg) {
+          alertEl.textContent = errMsg;
+          alertEl.classList.add("show");
+        } else {
+          alertEl.classList.remove("show");
+        }
+
+        const calEl = document.getElementById("calBanner");
+        if (cal && cal.message) {
+          calEl.textContent = cal.message;
+          calEl.classList.add("show");
+        } else {
+          calEl.classList.remove("show");
+        }
+      } catch (err) {
+        // Ignore transient fetch hiccups during startup
+      } finally {
+        setTimeout(pollState, 120);
+      }
+    }
+
+    pollState();
+  </script>
+</body>
+</html>
