@@ -3,117 +3,331 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
   <title>Micro Actuator Servo Studio · ESP32 SimpleFOC + Osmo Pocket 3</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --panel: #131a26;
-      --panel-2: #192233;
-      --border: #25324a;
-      --text: #e8eef8;
-      --muted: #8ea0bd;
-      --accent: #38bdf8;
-      --amber: #f59e0b;
+      color-scheme: dark;
+      --bg: #050507;
+      --surface: #0a0a0d;
+      --surface-2: #111115;
+      --surface-3: #18181e;
+      --border: #23232a;
+      --border-strong: #3a3a45;
+      --text: #fafafa;
+      --text-2: #c4c4ce;
+      --muted: #848491;
+      --white: #ffffff;
+      --black: #050507;
+      --red: #dc2626;
+      --red-bright: #ef4444;
+      --red-dim: #1c0b0e;
+      --red-border: #7f1d1d;
       --green: #22c55e;
-      --red: #ef4444;
-      --red-dark: #991b1b;
-      --radius: 14px;
+      --green-deep: #0b2416;
+      --green-border: #166534;
+      --amber: #f59e0b;
+      --cyan: #22d3ee;
+      --radius: 8px;
+      --radius-sm: 6px;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
     }
+
     * { box-sizing: border-box; }
+    ::selection { background: var(--white); color: var(--black); }
+
     body {
       margin: 0;
-      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at 20% 0%, #131d31 0%, var(--bg) 55%);
+      font-family: var(--sans);
+      background: var(--bg);
       color: var(--text);
       min-height: 100vh;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
+
+    button, input, select {
+      font-family: inherit;
+      accent-color: var(--white);
+    }
+
     .shell {
-      max-width: 1440px;
+      max-width: 1460px;
       margin: 0 auto;
       padding: 16px 20px 28px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
+
+    /* Header / Telemetry Bar */
     .topbar {
       display: flex;
       flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      background: var(--panel);
+      gap: 16px;
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 12px 18px;
+      padding: 12px 16px;
     }
-    .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
-    .brand h1 { font-size: 1.15rem; margin: 0; letter-spacing: -0.01em; white-space: nowrap; }
-    .brand .sub { font-size: 0.76rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .badges { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; flex-shrink: 0; }
-    @media (max-width: 1020px) {
-      .topbar { flex-wrap: wrap; }
-      .badges { flex-wrap: wrap; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.06rem;
+      font-weight: 600;
+      margin: 0;
+      letter-spacing: -0.02em;
+      color: var(--white);
+      white-space: nowrap;
+    }
+
+    .brand .sub {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: 0.005em;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .pill.pill-drv { min-width: 228px; }
+    .pill.pill-cam { min-width: 186px; }
+    .pill.pill-vbus { min-width: 74px; justify-content: center; }
+
+    @media (max-width: 1120px) {
+      .topbar { flex-wrap: wrap; gap: 10px; }
+      .badges { flex-wrap: wrap; width: 100%; }
+      .brand .sub { white-space: normal; }
+    }
+    @media (max-width: 600px) {
+      .shell { padding: 10px 12px 24px; }
+      .pill.pill-drv,
+      .pill.pill-cam,
+      .pill.pill-vbus {
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .btn.estop { width: 100%; }
+    }
+
     .pill {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       padding: 6px 11px;
-      border-radius: 999px;
-      background: var(--panel-2);
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      font-size: 0.8rem;
+      font-family: var(--mono);
+      font-size: 0.76rem;
       font-weight: 500;
+      color: var(--text-2);
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
+      line-height: 1.25;
     }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
-    .dot.ok { background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,0.7); }
-    .dot.warn { background: var(--amber); box-shadow: 0 0 8px rgba(245,158,11,0.7); }
-    .dot.err { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,0.7); }
 
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--green); }
+    .dot.warn { background: var(--amber); }
+    .dot.err { background: var(--red-bright); }
+
+    /* Buttons */
     .btn {
       appearance: none;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
       color: var(--text);
       padding: 8px 13px;
-      border-radius: 10px;
-      font-size: 0.84rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.81rem;
       font-weight: 600;
+      letter-spacing: 0.01em;
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
     }
-    .btn:hover { background: #222f46; border-color: #3a4f75; }
+    .btn:hover {
+      background: var(--surface-3);
+      border-color: #52525e;
+      color: var(--white);
+    }
     .btn:active { transform: translateY(1px); }
-    .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
-    .btn.primary:hover { background: #0369a1; }
-    .btn.success { background: #15803d; border-color: #22c55e; color: #fff; }
-    .btn.success:hover { background: #166534; }
-    .btn.warn { background: #b45309; border-color: #f59e0b; color: #fff; }
-    .btn.active { background: #0369a1; border-color: var(--accent); color: #fff; }
-    .btn.estop {
-      background: linear-gradient(180deg, #ef4444, #b91c1c);
-      border-color: #fca5a5;
-      color: #fff;
-      font-size: 0.92rem;
-      padding: 10px 20px;
-      letter-spacing: 0.04em;
-      box-shadow: 0 0 18px rgba(239, 68, 68, 0.35);
+    .btn:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--white);
+      outline-offset: 2px;
     }
-    .btn.estop:hover { background: linear-gradient(180deg, #dc2626, #991b1b); }
 
+    /* High-contrast Stark White Primary Action */
+    .btn.primary {
+      background: var(--white);
+      border-color: var(--white);
+      color: var(--black);
+    }
+    .btn.primary:hover {
+      background: #e4e4e7;
+      border-color: #e4e4e7;
+      color: var(--black);
+    }
+
+    /* Crisp Monochrome Active Toggle */
+    .btn.active {
+      background: var(--white);
+      border-color: var(--white);
+      color: var(--black);
+    }
+    .btn.active:hover {
+      background: #e4e4e7;
+      border-color: #e4e4e7;
+      color: var(--black);
+    }
+
+    /* Special Emerald Action: Engage Servo */
+    .btn.success {
+      background: var(--green-deep);
+      border-color: var(--green-border);
+      color: #dcfce7;
+    }
+    .btn.success:hover {
+      background: #14532d;
+      border-color: var(--green);
+      color: var(--white);
+    }
+    .btn.success.engaged {
+      background: #16a34a;
+      border-color: var(--green);
+      color: var(--white);
+    }
+
+    /* Special Crimson Red Safety / Critical Buttons */
+    .btn.estop {
+      background: var(--red);
+      border-color: var(--red-bright);
+      color: var(--white);
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 9px 18px;
+      letter-spacing: 0.06em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    }
+    .btn.estop:hover {
+      background: #b91c1c;
+      border-color: #f87171;
+      color: var(--white);
+    }
+
+    .btn.danger-outline {
+      border-color: #451a1d;
+      color: #fca5a5;
+    }
+    .btn.danger-outline:hover {
+      background: var(--red-dim);
+      border-color: var(--red-bright);
+      color: var(--white);
+    }
+
+    .btn.has-fault,
+    .btn.sweep-running.active {
+      background: var(--red);
+      border-color: var(--red-bright);
+      color: var(--white);
+    }
+    .btn.has-fault:hover,
+    .btn.sweep-running.active:hover {
+      background: #b91c1c;
+      border-color: #f87171;
+      color: var(--white);
+    }
+
+    /* Alerts / Banners */
+    .alert {
+      display: none;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--red-dim);
+      border: 1px solid var(--red-border);
+      color: #fecaca;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+    .alert.show { display: block; }
+
+    .cal-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--white);
+      color: var(--white);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+    .cal-banner.show { display: block; }
+
+    /* Main Workspace Grid */
     .grid {
       display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 16px;
+      grid-template-columns: 1.18fr 1fr;
+      gap: 14px;
       align-items: start;
     }
     @media (max-width: 1050px) {
       .grid { grid-template-columns: 1fr; }
     }
+
     .card {
-      background: var(--panel);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 16px;
@@ -121,140 +335,416 @@
       flex-direction: column;
       gap: 14px;
     }
-    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .card-title { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.01em; }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--white);
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Live Vision Feed */
     .video-wrap {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      background: #06090f;
-      border-radius: 10px;
+      background: #000000;
+      border-radius: var(--radius-sm);
       overflow: hidden;
       border: 1px solid var(--border);
       cursor: crosshair;
     }
-    .video-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
-    .video-hint { font-size: 0.76rem; color: var(--muted); }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .video-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .video-hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+    .toolbar.compact .btn {
+      padding: 7px 10px;
+      font-size: 0.77rem;
+      flex: 1 1 auto;
+    }
+
+    .select-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .select-pill select {
+      background: transparent;
+      color: var(--text);
+      border: none;
+      outline: none;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .select-pill select option {
+      background: #111115;
+      color: #fafafa;
+    }
+
+    /* Telemetry Matrix */
     .telemetry-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      gap: 8px;
     }
     @media (max-width: 640px) {
       .telemetry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+
     .metric {
-      background: var(--panel-2);
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--radius-sm);
       padding: 10px 12px;
       min-width: 0;
     }
-    .metric .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
-    .metric .val { font-size: 1.22rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .metric .sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .dial-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
-    .dial-box { width: 220px; height: 220px; margin: 0 auto; user-select: none; touch-action: none; }
-    .readout-big { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 10px; }
-    .deg-display { font-size: 2.7rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
-    .deg-input-row { display: flex; gap: 8px; align-items: center; }
-    .deg-input-row input[type="number"] {
-      width: 105px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 10px;
-      border-radius: 9px;
-      font-size: 0.95rem;
+    .metric .label {
+      font-size: 0.75rem;
       font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+    .metric .val {
+      font-family: var(--mono);
+      font-size: 1.24rem;
+      font-weight: 700;
+      color: var(--white);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+    .metric .sub {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Servo Rotary Dial & Target Panel */
+    .dial-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      padding: 4px 0;
+    }
+
+    .dial-box {
+      width: 220px;
+      height: 220px;
+      margin: 0 auto;
+      user-select: none;
+      touch-action: none;
+      cursor: grab;
+      flex-shrink: 0;
+    }
+    .dial-box:active { cursor: grabbing; }
+
+    .readout-big {
+      flex: 1;
+      min-width: 190px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cmd-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .deg-display {
+      font-family: var(--mono);
+      font-size: 3rem;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      color: var(--white);
+    }
+
+    .deg-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .deg-input-row input[type="number"] {
+      width: 112px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--white);
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: 0.94rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .deg-input-row input[type="number"]:focus {
+      border-color: var(--white);
+      outline: none;
+    }
+
+    .arm-hint {
+      font-size: 0.77rem;
+      font-weight: 500;
+      color: var(--amber);
+      min-height: 1.3em;
+    }
+
+    /* Monochrome Precision Slider */
     .slider-block {
-      background: var(--panel-2);
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px 12px;
+      border-radius: var(--radius-sm);
+      padding: 15px 16px 12px;
     }
+
     input[type="range"].servo-slider {
+      --pct: 0%;
       width: 100%;
-      height: 14px;
+      height: 6px;
       appearance: none;
-      background: linear-gradient(90deg, #0ea5e9 0%, #38bdf8 50%, #22c55e 100%);
+      background: linear-gradient(90deg, var(--white) 0%, var(--white) var(--pct), #272730 var(--pct), #272730 100%);
       border-radius: 999px;
       outline: none;
       cursor: pointer;
     }
     input[type="range"].servo-slider::-webkit-slider-thumb {
       appearance: none;
-      width: 30px;
-      height: 30px;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
-      background: #f8fafc;
-      border: 4px solid #0284c7;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      background: var(--white);
+      border: 5px solid var(--black);
+      box-shadow: 0 0 0 1.5px var(--white);
+      cursor: grab;
+      transition: transform 0.1s ease;
+    }
+    input[type="range"].servo-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+    }
+    input[type="range"].servo-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      box-shadow: 0 0 0 2px var(--red-bright);
+    }
+    input[type="range"].servo-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 5px solid var(--black);
+      box-shadow: 0 0 0 1.5px var(--white);
       cursor: grab;
     }
-    input[type="range"].servo-slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.06); }
-    .ticks { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
-    .nudge-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .ticks {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nudge-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+    }
+    @media (max-width: 520px) {
+      .presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    .nudge, .preset {
+      font-family: var(--mono);
+    }
+
+    /* Tuning Sliders */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+
     .setting-item {
-      background: var(--panel-2);
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--radius-sm);
       padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
     }
-    .setting-item label { font-size: 0.78rem; color: var(--muted); display: flex; justify-content: space-between; }
-    .setting-item input[type="range"] { width: 100%; }
-    .alert {
-      display: none;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid rgba(239, 68, 68, 0.45);
-      color: #fecaca;
-      font-size: 0.83rem;
+    .setting-item label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
-    .alert.show { display: block; }
-    .cal-banner {
-      display: none;
-      padding: 8px 12px;
-      border-radius: 10px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #bae6fd;
-      font-size: 0.82rem;
+    .setting-item label strong {
+      font-family: var(--mono);
+      color: var(--white);
+      font-variant-numeric: tabular-nums;
     }
-    .cal-banner.show { display: block; }
-    .legend { display: flex; gap: 14px; font-size: 0.76rem; color: var(--muted); flex-wrap: wrap; }
-    .legend span { display: inline-flex; align-items: center; gap: 5px; }
-    .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    .setting-item input[type="range"] {
+      width: 100%;
+      height: 4px;
+      appearance: none;
+      background: #2b2b34;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    .setting-item input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 2px solid var(--black);
+      box-shadow: 0 0 0 1px var(--white);
+      cursor: pointer;
+    }
+    .setting-item input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 2px solid var(--black);
+      box-shadow: 0 0 0 1px var(--white);
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <div class="shell">
     <header class="topbar">
       <div class="brand">
-        <h1>Micro Actuator Servo Studio</h1>
-        <div class="sub">ESP32 SimpleFOC · BE4108 380KV (11PP, Kt 1.36 Nm/A) · 54.54:1 Gearbox · AS5047P SPI · Osmo Pocket 3 Vision</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="2.2" fill="#ef4444" stroke="none" />
+            <line x1="12" y1="2" x2="12" y2="6" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="6" y2="12" />
+            <line x1="18" y1="12" x2="22" y2="12" />
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1>Micro Actuator Servo Studio</h1>
+          <div class="sub">ESP32 SimpleFOC · BE4108 380KV · 54.54:1 Gearbox · AS5047P SPI · Pocket 3</div>
+        </div>
       </div>
+
       <div class="badges">
-        <div class="pill" style="min-width:215px;"><span id="drvDot" class="dot"></span><span id="drvBadge">SimpleFOC: Connecting...</span></div>
-        <div class="pill" id="camPill" style="min-width:148px;"><span id="camDot" class="dot"></span><span id="camBadge">Pocket 3: Starting...</span></div>
-        <div class="pill" style="min-width:68px;justify-content:center;"><span id="vbusBadge">--.- V</span></div>
-        <button id="estopBtn" class="btn estop" style="white-space:nowrap;">E-STOP (IDLE)</button>
+        <div class="pill pill-drv">
+          <span id="drvDot" class="dot"></span>
+          <span id="drvBadge">SimpleFOC: Connecting...</span>
+        </div>
+        <div class="pill pill-cam" id="camPill">
+          <span id="camDot" class="dot"></span>
+          <span id="camBadge">Pocket 3: Starting...</span>
+        </div>
+        <div class="pill pill-vbus">
+          <span id="vbusBadge">--.- V</span>
+        </div>
+        <button id="estopBtn" class="btn estop">E-STOP (IDLE)</button>
       </div>
     </header>
 
     <div id="errorAlert" class="alert"></div>
     <div id="calBanner" class="cal-banner"></div>
 
-    <div class="grid">
+    <main class="grid">
       <section class="card">
         <div class="card-header">
           <div class="card-title">Osmo Pocket 3 Live View ("Eyes on Micro Actuator")</div>
@@ -275,21 +765,21 @@
           <button id="autoCenterBtn" class="btn">Auto-Detect Hub</button>
           <button id="calVisionBtn" class="btn primary">3-Point Vision Calibrate</button>
           <button id="camZeroBtn" class="btn">Set Cam 0° Here</button>
-          <label class="pill" style="padding:4px 10px;">
+          <label class="select-pill">
             Track:
-            <select id="trackerModeSel" style="background:transparent;color:var(--text);border:none;outline:none;font-weight:600;">
-              <option value="hub" style="color:#000" selected>Hub Brass</option>
-              <option value="marker" style="color:#000">Color Marker</option>
+            <select id="trackerModeSel">
+              <option value="hub" selected>Hub Brass</option>
+              <option value="marker">Color Marker</option>
             </select>
           </label>
-          <label class="pill" style="padding:4px 10px;">
+          <label class="select-pill">
             Cam:
-            <select id="camIdxSel" style="background:transparent;color:var(--text);border:none;outline:none;font-weight:600;">
-              <option value="-1" selected style="color:#000">Auto (Pocket 3)</option>
-              <option value="0" style="color:#000">/dev/video0</option>
-              <option value="1" style="color:#000">/dev/video1</option>
-              <option value="2" style="color:#000">/dev/video2</option>
-              <option value="4" style="color:#000">/dev/video4</option>
+            <select id="camIdxSel">
+              <option value="-1" selected>Auto (Pocket 3)</option>
+              <option value="0">/dev/video0</option>
+              <option value="1">/dev/video1</option>
+              <option value="2">/dev/video2</option>
+              <option value="4">/dev/video4</option>
             </select>
           </label>
         </div>
@@ -307,7 +797,7 @@
           </div>
           <div class="metric">
             <div class="label">Drive State</div>
-            <div id="mState" class="val" style="font-size:1.0rem;">IDLE</div>
+            <div id="mState" class="val" style="font-size:1.05rem;">IDLE</div>
             <div id="mCalStatus" class="sub">Aligned: --</div>
           </div>
           <div class="metric">
@@ -338,28 +828,40 @@
         </div>
 
         <div class="dial-row">
-          <svg id="servoDial" class="dial-box" viewBox="0 0 220 220">
-            <circle cx="110" cy="110" r="92" fill="#0e1420" stroke="#25324a" stroke-width="2" />
-            <circle cx="110" cy="110" r="76" fill="none" stroke="#1e293b" stroke-width="10" />
-            <text x="110" y="16" text-anchor="middle" fill="#8ea0bd" font-size="11" font-weight="700">0°</text>
-            <text x="208" y="114" text-anchor="middle" fill="#8ea0bd" font-size="11" font-weight="700" id="lbl90">90°</text>
-            <text x="110" y="214" text-anchor="middle" fill="#8ea0bd" font-size="11" font-weight="700">180°</text>
-            <text x="14" y="114" text-anchor="middle" fill="#8ea0bd" font-size="11" font-weight="700" id="lbl270">270°</text>
-            <line id="dialCamNeedle" x1="110" y1="110" x2="110" y2="34" stroke="#00ffff" stroke-width="2.5" stroke-dasharray="4 3" stroke-linecap="round" opacity="0.85" />
-            <line id="dialEncNeedle" x1="110" y1="110" x2="110" y2="30" stroke="#22c55e" stroke-width="4" stroke-linecap="round" />
-            <line id="dialTgtNeedle" x1="110" y1="110" x2="110" y2="24" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" />
-            <circle id="dialTgtKnob" cx="110" cy="24" r="7" fill="#f59e0b" stroke="#fff" stroke-width="1.5" />
-            <circle cx="110" cy="110" r="9" fill="#e2e8f0" stroke="#0f172a" stroke-width="2" />
+          <svg id="servoDial" class="dial-box" viewBox="0 0 220 220" aria-label="Rotary servo angle control">
+            <circle cx="110" cy="110" r="84" fill="#070709" stroke="#25252d" stroke-width="1.5" />
+            <circle cx="110" cy="110" r="70" fill="none" stroke="#1b1b22" stroke-width="9" />
+            <circle cx="110" cy="110" r="46" fill="none" stroke="#18181f" stroke-width="1" stroke-dasharray="2 4" />
+            <g stroke="#3a3a45" stroke-width="1.2">
+              <line x1="110" y1="29" x2="110" y2="36" />
+              <line x1="110" y1="184" x2="110" y2="191" />
+              <line x1="29" y1="110" x2="36" y2="110" />
+              <line x1="184" y1="110" x2="191" y2="110" />
+              <line x1="167.3" y1="52.7" x2="162.3" y2="57.7" />
+              <line x1="52.7" y1="167.3" x2="57.7" y2="162.3" />
+              <line x1="52.7" y1="52.7" x2="57.7" y2="57.7" />
+              <line x1="167.3" y1="167.3" x2="162.3" y2="162.3" />
+            </g>
+            <text x="110" y="16" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600" font-family="ui-monospace, monospace">0°</text>
+            <text x="206" y="114" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600" font-family="ui-monospace, monospace" id="lbl90">90°</text>
+            <text x="110" y="211" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600" font-family="ui-monospace, monospace">180°</text>
+            <text x="14" y="114" text-anchor="middle" fill="#a1a1aa" font-size="11" font-weight="600" font-family="ui-monospace, monospace" id="lbl270">270°</text>
+            <line id="dialCamNeedle" x1="110" y1="110" x2="110" y2="50" stroke="#22d3ee" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round" opacity="0.8" />
+            <line id="dialEncNeedle" x1="110" y1="110" x2="110" y2="44" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" />
+            <line id="dialTgtNeedle" x1="110" y1="110" x2="110" y2="40" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round" />
+            <circle id="dialTgtKnob" cx="110" cy="40" r="6" fill="#ef4444" stroke="#ffffff" stroke-width="1.5" />
+            <circle cx="110" cy="110" r="8" fill="#111115" stroke="#ffffff" stroke-width="2" />
+            <circle cx="110" cy="110" r="2.5" fill="#ef4444" />
           </svg>
 
           <div class="readout-big">
-            <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;">Target Command</div>
+            <div class="cmd-label"><span class="dot" style="background:var(--red-bright);"></span>Target Command</div>
             <div id="targetReadout" class="deg-display">0.0°</div>
             <div class="deg-input-row">
               <input id="degInput" type="number" min="0" max="360" step="0.5" value="0" />
               <button id="goDegBtn" class="btn primary">Go</button>
             </div>
-            <div id="armHint" style="font-size:0.78rem;color:var(--amber);">Click "Engage Servo" to hold & move position.</div>
+            <div id="armHint" class="arm-hint">Click "Engage Servo" to hold & move position.</div>
           </div>
         </div>
 
@@ -387,11 +889,11 @@
           <button class="btn preset" data-deg="270">270°</button>
           <button class="btn preset" data-deg="315">315°</button>
           <button class="btn preset" data-deg="360">360°</button>
-          <button id="sweepBtn" class="btn">Sweep</button>
+          <button id="sweepBtn" class="btn sweep-running">Sweep</button>
         </div>
 
-        <div class="toolbar">
-          <button id="zeroHereBtn" class="btn">Zero Here (0°)</button>
+        <div class="toolbar compact">
+          <button id="zeroHereBtn" class="btn danger-outline">Zero Here (0°)</button>
           <button id="syncCamBtn" class="btn primary">Sync 0° to Camera</button>
           <button id="alignBtn" class="btn">Align Sensor</button>
           <button id="clearErrBtn" class="btn">Clear Faults</button>
@@ -414,13 +916,13 @@
           <div class="setting-item">
             <label><span>Rotation Direction</span><strong id="dirLabel">CW</strong></label>
             <div class="toolbar">
-              <button id="dirCwBtn" class="btn active" style="padding:6px 10px;font-size:0.78rem;">CW</button>
-              <button id="dirCcwBtn" class="btn" style="padding:6px 10px;font-size:0.78rem;">CCW</button>
+              <button id="dirCwBtn" class="btn active" style="padding:5px 12px;font-size:0.76rem;flex:1;">CW</button>
+              <button id="dirCcwBtn" class="btn" style="padding:5px 12px;font-size:0.76rem;flex:1;">CCW</button>
             </div>
           </div>
         </div>
       </section>
-    </div>
+    </main>
   </div>
 
   <script>
@@ -465,11 +967,12 @@
       const clamped = Math.max(0, Math.min(360, Number(deg) || 0));
       currentTargetDeg = clamped;
       servoSlider.value = clamped.toFixed(1);
+      servoSlider.style.setProperty("--pct", `${((clamped / 360) * 100).toFixed(2)}%`);
       targetReadout.textContent = `${clamped.toFixed(1)}°`;
       if (document.activeElement !== degInput) {
         degInput.value = clamped.toFixed(1);
       }
-      const pt = degToDialCoords(clamped, 76);
+      const pt = degToDialCoords(clamped, 70);
       dialTgtNeedle.setAttribute("x2", pt.x.toFixed(1));
       dialTgtNeedle.setAttribute("y2", pt.y.toFixed(1));
       dialTgtKnob.setAttribute("cx", pt.x.toFixed(1));
@@ -665,8 +1168,10 @@
         document.getElementById("mVel").textContent = `${a.output_vel_deg_s.toFixed(1)} °/s`;
         document.getElementById("mMotVel").textContent = `${a.motor_vel_turns_s.toFixed(2)} rev/s motor`;
         document.getElementById("mVbus").textContent = `${a.vbus_voltage.toFixed(2)} V`;
+        const hasFault = Boolean(a.faults && a.faults.length);
         document.getElementById("mErrs").textContent =
-          a.faults && a.faults.length ? `Faults: ${a.faults.join(", ")}` : "Faults: none";
+          hasFault ? `Faults: ${a.faults.join(", ")}` : "Faults: none";
+        document.getElementById("clearErrBtn").classList.toggle("has-fault", hasFault);
 
         if (v.visual_deg !== null) {
           document.getElementById("mVisDeg").textContent = `${v.visual_deg.toFixed(1)}°`;
@@ -674,7 +1179,7 @@
           if (diff > 180) diff = 360 - diff;
           const modeTxt = v.tracker_mode === "hub" ? `${v.detected_count} brass` : "marker";
           document.getElementById("mVisDiff").textContent = `Delta: ${diff.toFixed(1)}° (${modeTxt})`;
-          const camPt = degToDialCoords(v.visual_deg, 66);
+          const camPt = degToDialCoords(v.visual_deg, 60);
           dialCamNeedle.setAttribute("x2", camPt.x.toFixed(1));
           dialCamNeedle.setAttribute("y2", camPt.y.toFixed(1));
           dialCamNeedle.style.opacity = "0.85";
@@ -692,7 +1197,7 @@
         document.getElementById("lbl90").textContent = currentDirection < 0 ? "90°" : "270°";
         document.getElementById("lbl270").textContent = currentDirection < 0 ? "270°" : "90°";
 
-        const encPt = degToDialCoords(a.encoder_deg, 71);
+        const encPt = degToDialCoords(a.encoder_deg, 65);
         dialEncNeedle.setAttribute("x2", encPt.x.toFixed(1));
         dialEncNeedle.setAttribute("y2", encPt.y.toFixed(1));
 
@@ -700,6 +1205,7 @@
           updateTargetVisual(a.target_deg);
         }
 
+        document.getElementById("enableBtn").classList.toggle("engaged", Boolean(a.armed));
         document.getElementById("armHint").textContent = a.armed
           ? "Servo ARMED — drag slider or dial to rotate actuator."
           : 'Servo IDLE — click "Engage Servo" to hold & move position.';
